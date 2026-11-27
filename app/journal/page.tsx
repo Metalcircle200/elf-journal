@@ -3,6 +3,7 @@ import { auth } from "@clerk/nextjs/server";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { ElfNameForm } from "@/components/elf-name-form";
 import { getElfName, listPlacements } from "@/lib/data/placements";
+import { friendlyDatabaseError } from "@/lib/db/friendly-error";
 import { hasDatabase } from "@/lib/db";
 import type { Placement } from "@/lib/db/schema";
 
@@ -45,7 +46,7 @@ async function JournalPageContent({
       placements = await listPlacements();
       elfName = await getElfName();
     } catch (e) {
-      loadError = e instanceof Error ? e.message : "Could not load journal data.";
+      loadError = friendlyDatabaseError(e);
     }
   }
   const yearParam = query.year;

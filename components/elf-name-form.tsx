@@ -2,10 +2,12 @@
 
 import { useState, useTransition } from "react";
 import { setElfName } from "@/lib/actions/placements";
+import { friendlyDatabaseError } from "@/lib/db/friendly-error";
 
 export function ElfNameForm({ initialName }: { initialName: string }) {
   const [pending, startTransition] = useTransition();
   const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   return (
     <form
@@ -13,10 +15,15 @@ export function ElfNameForm({ initialName }: { initialName: string }) {
       onSubmit={(e) => {
         e.preventDefault();
         setSaved(false);
+        setError(null);
         const name = new FormData(e.currentTarget).get("elfName");
         startTransition(async () => {
-          await setElfName(String(name ?? ""));
-          setSaved(true);
+          try {
+            await setElfName(String(name ?? ""));
+            setSaved(true);
+          } catch (err) {
+            setError(friendlyDatabaseError(err));
+          }
         });
       }}
     >
@@ -34,6 +41,11 @@ export function ElfNameForm({ initialName }: { initialName: string }) {
       </button>
       {saved ? (
         <span className="text-xs text-[var(--pine-soft)]">Saved</span>
+      ) : null}
+      {error ? (
+        <p className="w-full text-sm text-red-200/90" role="alert">
+          {error}
+        </p>
       ) : null}
     </form>
   );
