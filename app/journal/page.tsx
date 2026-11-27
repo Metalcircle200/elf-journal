@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { auth } from "@clerk/nextjs/server";
+import { redirect } from "next/navigation";
 import { ElfNameForm } from "@/components/elf-name-form";
 import { getElfName, listPlacements } from "@/lib/actions/placements";
 import { hasDatabase } from "@/lib/db";
@@ -13,7 +14,9 @@ export default async function JournalPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { userId } = await auth();
-  if (!userId) return null;
+  if (!userId) {
+    redirect("/sign-in");
+  }
 
   const query = await searchParams;
   const dbReady = hasDatabase();
@@ -77,9 +80,16 @@ export default async function JournalPage({
       </header>
 
       {loadError ? (
-        <p className="rounded-lg border border-red-400/40 bg-red-950/30 px-3 py-2 text-sm text-red-100">
-          {loadError}
-        </p>
+        <div className="rounded-lg border border-red-400/40 bg-red-950/30 px-3 py-2 text-sm text-red-100">
+          <p>{loadError}</p>
+          <p className="mt-2 text-red-100/90">
+            If this mentions a missing relation or table, run{" "}
+            <code className="rounded bg-black/30 px-1">npm run db:push</code> with
+            production env, or execute{" "}
+            <code className="rounded bg-black/30 px-1">drizzle/0000_init.sql</code>{" "}
+            in the Neon SQL editor.
+          </p>
+        </div>
       ) : null}
 
       {years.length > 1 ? (
