@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DeletePlacementButton } from "@/components/delete-placement-button";
 import { PlacementForm } from "@/components/placement-form";
-import { getPlacement } from "@/lib/actions/placements";
+import { getPlacement } from "@/lib/data/placements";
 
 export const dynamic = "force-dynamic";
 

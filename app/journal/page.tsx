@@ -1,14 +1,29 @@
 import Link from "next/link";
 import { auth } from "@clerk/nextjs/server";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { ElfNameForm } from "@/components/elf-name-form";
-import { getElfName, listPlacements } from "@/lib/actions/placements";
+import { getElfName, listPlacements } from "@/lib/data/placements";
 import { hasDatabase } from "@/lib/db";
 import type { Placement } from "@/lib/db/schema";
 
-export const dynamic = "force-dynamic";
-
 export default async function JournalPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  try {
+    return await JournalPageContent({ searchParams });
+  } catch (e) {
+    unstable_rethrow(e);
+    return (
+      <JournalFatal
+        message={e instanceof Error ? e.message : "Could not open journal."}
+      />
+    );
+  }
+}
+
+async function JournalPageContent({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -28,14 +43,9 @@ export default async function JournalPage({
   if (dbReady) {
     try {
       placements = await listPlacements();
-    } catch (e) {
-      loadError = e instanceof Error ? e.message : "Could not load placements.";
-    }
-    try {
       elfName = await getElfName();
     } catch (e) {
-      const message = e instanceof Error ? e.message : "Could not load your elf name.";
-      loadError = loadError ?? message;
+      loadError = e instanceof Error ? e.message : "Could not load journal data.";
     }
   }
   const yearParam = query.year;
@@ -212,9 +222,26 @@ function SetupNotice() {
     <div className="rounded-lg border border-amber-400/30 bg-amber-950/25 px-4 py-3 text-sm text-amber-100">
       <p className="font-medium">Database not connected yet</p>
       <p className="mt-1 text-amber-100/90">
-        Add Clerk and Neon env vars (see README), then run{" "}
-        <code className="rounded bg-black/30 px-1">npm run db:push</code>.
+        In Vercel → Settings → Environment Variables, connect Neon and ensure{" "}
+        <code className="rounded bg-black/30 px-1">DATABASE_URL</code> or{" "}
+        <code className="rounded bg-black/30 px-1">POSTGRES_URL</code> is set for
+        Production, then run{" "}
+        <code className="rounded bg-black/30 px-1">drizzle/0000_init.sql</code> in Neon.
       </p>
     </div>
+  );
+}
+
+function JournalFatal({ message }: { message: string }) {
+  return (
+    <main className="mx-auto w-full max-w-lg flex-1 px-4 py-16">
+      <div className="panel flex flex-col gap-3 text-sm text-[var(--cream-muted)]">
+        <h1 className="font-display text-2xl font-semibold text-[var(--cream)]">
+          Journal couldn&apos;t load
+        </h1>
+        <p className="text-red-200/90">{message}</p>
+        <SetupNotice />
+      </div>
+    </main>
   );
 }
