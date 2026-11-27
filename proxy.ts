@@ -1,13 +1,19 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 
-const isProtectedRoute = createRouteMatcher([
-  "/journal(.*)",
-  "/api/placements(.*)",
-]);
+const isProtectedPage = createRouteMatcher(["/journal(.*)"]);
+const isProtectedApi = createRouteMatcher(["/api/placements(.*)"]);
 
 export default clerkMiddleware(async (auth, req) => {
-  if (isProtectedRoute(req)) {
-    await auth.protect({ unauthenticatedUrl: "/sign-in" });
+  if (isProtectedPage(req)) {
+    const { userId, redirectToSignIn } = await auth();
+    if (!userId) {
+      return redirectToSignIn();
+    }
+    return;
+  }
+
+  if (isProtectedApi(req)) {
+    await auth.protect();
   }
 });
 
