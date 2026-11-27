@@ -42,8 +42,16 @@ Built with Next.js, [Clerk](https://clerk.com/) (auth), and [Neon](https://neon.
 ## Deploy on Vercel
 
 1. Push this folder to a Git repository.
-2. Import the project in Vercel and add the same Clerk + Neon integrations.
-3. Run `npm run db:push` once against the production `DATABASE_URL` (from your machine with `.env.local` pulled, or via CI).
+2. Import the project in Vercel and add the **Clerk** and **Neon** integrations.
+3. In Vercel → **Settings → Environment Variables**, confirm:
+   - Clerk keys from the integration (prefer **`pk_live_` / production**, not local `pk_test_` dev keys).
+   - `NEXT_PUBLIC_CLERK_SIGN_IN_URL=/sign-in` and `NEXT_PUBLIC_CLERK_SIGN_UP_URL=/sign-up`
+   - `DATABASE_URL` or `POSTGRES_URL` from Neon.
+4. In [Clerk Dashboard](https://dashboard.clerk.com/) → your app → **Domains**, add `https://elf-journal.vercel.app` (and your custom domain if any).
+5. Run `npm run db:push` once against production (after `vercel env pull .env.local --yes`).
+6. Redeploy.
+
+If `/journal` shows **ERROR** with a number or a blank error page, it is usually (a) **Clerk dev keys** (`pk_test_…`) on a public Vercel URL, or (b) **Neon connected but tables not created** (`npm run db:push`).
 
 ## What’s included
 

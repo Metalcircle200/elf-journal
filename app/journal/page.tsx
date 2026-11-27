@@ -20,15 +20,21 @@ export default async function JournalPage({
   let placements: Placement[] = [];
   let loadError: string | null = null;
 
+  let elfName = "Your Elf";
+
   if (dbReady) {
     try {
       placements = await listPlacements();
     } catch (e) {
       loadError = e instanceof Error ? e.message : "Could not load placements.";
     }
+    try {
+      elfName = await getElfName();
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "Could not load your elf name.";
+      loadError = loadError ?? message;
+    }
   }
-
-  const elfName = dbReady ? await getElfName() : "Your Elf";
   const yearParam = query.year;
   const selectedYear =
     typeof yearParam === "string" && /^\d{4}$/.test(yearParam)
