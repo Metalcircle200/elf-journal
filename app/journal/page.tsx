@@ -1,11 +1,14 @@
 import Link from "next/link";
 import { auth } from "@clerk/nextjs/server";
 import { redirect, unstable_rethrow } from "next/navigation";
+import { AddElfForm } from "@/components/add-elf-form";
 import { ElfNameForm } from "@/components/elf-name-form";
-import { getElfName, listPlacements } from "@/lib/data/placements";
+import { ElfSwitcher } from "@/components/elf-switcher";
+import { listElves } from "@/lib/data/elves";
+import { listPlacements } from "@/lib/data/placements";
 import { friendlyDatabaseError } from "@/lib/db/friendly-error";
 import { hasDatabase } from "@/lib/db";
-import type { Placement } from "@/lib/db/schema";
+import type { Elf, Placement } from "@/lib/db/schema";
 
 export default async function JournalPage({
   searchParams,
@@ -36,19 +39,32 @@ async function JournalPageContent({
 
   const query = await searchParams;
   const dbReady = hasDatabase();
+  let elves: Elf[] = [];
   let placements: Placement[] = [];
   let loadError: string | null = null;
 
-  let elfName = "Your Elf";
-
   if (dbReady) {
     try {
-      placements = await listPlacements();
-      elfName = await getElfName();
+      elves = await listElves();
     } catch (e) {
       loadError = friendlyDatabaseError(e);
     }
   }
+
+  const elfParam = query.elf;
+  const currentElf =
+    typeof elfParam === "string"
+      ? elves.find((e) => e.id === elfParam) ?? elves[0]
+      : elves[0];
+
+  if (dbReady && currentElf && !loadError) {
+    try {
+      placements = await listPlacements(currentElf.id);
+    } catch (e) {
+      loadError = friendlyDatabaseError(e);
+    }
+  }
+
   const yearParam = query.year;
   const selectedYear =
     typeof yearParam === "string" && /^\d{4}$/.test(yearParam)
@@ -71,20 +87,34 @@ async function JournalPageContent({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className="font-display text-3xl font-semibold text-[var(--cream)]">
-              {elfName}&apos;s journal
+              {currentElf ? `${currentElf.name}'s journal` : "Your elf journals"}
             </h1>
             <p className="mt-1 text-[var(--cream-muted)]">
-              {placements.length === 0
-                ? "No placements yet — add the first one."
-                : `${placements.length} placement${placements.length === 1 ? "" : "s"} logged`}
+              {currentElf
+                ? placements.length === 0
+                  ? "No placements yet — add the first one."
+                  : `${placements.length} placement${placements.length === 1 ? "" : "s"} logged`
+                : "Create an elf to start a journal."}
             </p>
           </div>
-          <Link href="/journal/new" className="btn btn--primary">
-            Add placement
-          </Link>
+          {currentElf ? (
+            <Link
+              href={`/journal/new?elf=${currentElf.id}`}
+              className="btn btn--primary"
+            >
+              Add placement
+            </Link>
+          ) : null}
         </div>
-        {dbReady ? (
-          <ElfNameForm initialName={elfName} />
+
+        {dbReady && elves.length > 0 && currentElf ? (
+          <>
+            <ElfSwitcher elves={elves} currentElfId={currentElf.id} />
+            <ElfNameForm elfId={currentElf.id} initialName={currentElf.name} />
+            <AddElfForm />
+          </>
+        ) : dbReady ? (
+          <AddElfForm />
         ) : (
           <SetupNotice />
         )}
@@ -94,28 +124,40 @@ async function JournalPageContent({
         <div className="rounded-lg border border-red-400/40 bg-red-950/30 px-3 py-2 text-sm text-red-100">
           <p>{loadError}</p>
           <p className="mt-2 text-red-100/90">
-            If this mentions a missing relation or table, run{" "}
-            <code className="rounded bg-black/30 px-1">npm run db:push</code> with
-            production env, or execute{" "}
-            <code className="rounded bg-black/30 px-1">drizzle/0000_init.sql</code>{" "}
-            in the Neon SQL editor.
+            For multiple elves, run{" "}
+            <code className="rounded bg-black/30 px-1">scripts/neon-multi-elf.sql</code>{" "}
+            in the Neon SQL editor (once).
           </p>
         </div>
       ) : null}
 
-      {years.length > 1 ? (
+      {currentElf && years.length > 1 ? (
         <nav className="flex flex-wrap gap-2 text-sm" aria-label="Filter by year">
-          <YearLink year={null} label="All years" active={!selectedYear} />
+          <YearLink
+            elfId={currentElf.id}
+            year={null}
+            label="All years"
+            active={!selectedYear}
+          />
           {years.map((y) => (
-            <YearLink key={y} year={y} label={y} active={selectedYear === y} />
+            <YearLink
+              key={y}
+              elfId={currentElf.id}
+              year={y}
+              label={y}
+              active={selectedYear === y}
+            />
           ))}
         </nav>
       ) : null}
 
-      {filtered.length === 0 && dbReady && !loadError ? (
+      {currentElf && filtered.length === 0 && dbReady && !loadError ? (
         <section className="panel text-center text-[var(--cream-muted)]">
           <p>Nothing for this filter yet.</p>
-          <Link href="/journal/new" className="btn btn--primary mt-4 inline-flex">
+          <Link
+            href={`/journal/new?elf=${currentElf.id}`}
+            className="btn btn--primary mt-4 inline-flex"
+          >
             Log a placement
           </Link>
         </section>
@@ -173,8 +215,21 @@ async function JournalPageContent({
             </section>
           ))}
       </div>
+
+      {currentElf ? null : (
+        <p className="text-sm text-[var(--cream-muted)]">
+          Each elf gets its own journal and placement history. Use{" "}
+          <strong>Add another elf</strong> above to begin.
+        </p>
+      )}
     </main>
   );
+}
+
+function journalHref(elfId: string, year?: string | null) {
+  const params = new URLSearchParams({ elf: elfId });
+  if (year) params.set("year", year);
+  return `/journal?${params.toString()}`;
 }
 
 function groupByYear(items: Placement[]): Record<string, Placement[]> {
@@ -195,15 +250,17 @@ function formatDate(iso: string) {
 }
 
 function YearLink({
+  elfId,
   year,
   label,
   active,
 }: {
+  elfId: string;
   year: string | null;
   label: string;
   active: boolean;
 }) {
-  const href = year ? `/journal?year=${year}` : "/journal";
+  const href = journalHref(elfId, year);
   return (
     <Link
       href={href}
@@ -223,11 +280,8 @@ function SetupNotice() {
     <div className="rounded-lg border border-amber-400/30 bg-amber-950/25 px-4 py-3 text-sm text-amber-100">
       <p className="font-medium">Database not connected yet</p>
       <p className="mt-1 text-amber-100/90">
-        In Vercel → Settings → Environment Variables, connect Neon and ensure{" "}
-        <code className="rounded bg-black/30 px-1">DATABASE_URL</code> or{" "}
-        <code className="rounded bg-black/30 px-1">POSTGRES_URL</code> is set for
-        Production, then run{" "}
-        <code className="rounded bg-black/30 px-1">drizzle/0000_init.sql</code> in Neon.
+        Connect Neon in Vercel, then run the SQL scripts in{" "}
+        <code className="rounded bg-black/30 px-1">scripts/</code>.
       </p>
     </div>
   );

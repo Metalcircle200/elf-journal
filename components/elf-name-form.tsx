@@ -1,10 +1,16 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { setElfName } from "@/lib/actions/placements";
+import { renameElf } from "@/lib/actions/elves";
 import { friendlyDatabaseError } from "@/lib/db/friendly-error";
 
-export function ElfNameForm({ initialName }: { initialName: string }) {
+export function ElfNameForm({
+  elfId,
+  initialName,
+}: {
+  elfId: string;
+  initialName: string;
+}) {
   const [pending, startTransition] = useTransition();
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -19,7 +25,7 @@ export function ElfNameForm({ initialName }: { initialName: string }) {
         const name = new FormData(e.currentTarget).get("elfName");
         startTransition(async () => {
           try {
-            await setElfName(String(name ?? ""));
+            await renameElf(elfId, String(name ?? ""));
             setSaved(true);
           } catch (err) {
             setError(friendlyDatabaseError(err));
@@ -28,7 +34,7 @@ export function ElfNameForm({ initialName }: { initialName: string }) {
       }}
     >
       <label className="flex min-w-[12rem] flex-1 flex-col gap-1 text-sm">
-        <span className="text-[var(--cream-muted)]">Your elf&apos;s name</span>
+        <span className="text-[var(--cream-muted)]">This elf&apos;s name</span>
         <input
           name="elfName"
           defaultValue={initialName}

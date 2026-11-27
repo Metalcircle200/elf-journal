@@ -3,8 +3,9 @@
 import { auth } from "@clerk/nextjs/server";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { getElf } from "@/lib/data/elves";
 import { getDb, hasDatabase } from "@/lib/db";
-import { placements, profiles } from "@/lib/db/schema";
+import { placements } from "@/lib/db/schema";
 
 export type PlacementInput = {
   spottedOn: string;
@@ -23,15 +24,25 @@ function requireDb() {
   return getDb();
 }
 
-export async function createPlacement(input: PlacementInput) {
+async function assertElfAccess(elfId: string, userId: string) {
+  const elf = await getElf(elfId);
+  if (!elf || elf.userId !== userId) {
+    throw new Error("Elf journal not found.");
+  }
+  return elf;
+}
+
+export async function createPlacement(elfId: string, input: PlacementInput) {
   const { userId } = await auth();
   if (!userId) throw new Error("Sign in to save a placement.");
 
+  await assertElfAccess(elfId, userId);
   const db = requireDb();
   const [row] = await db
     .insert(placements)
     .values({
       userId,
+      elfId,
       spottedOn: input.spottedOn,
       title: input.title.trim(),
       location: input.location?.trim() || null,
@@ -84,24 +95,6 @@ export async function deletePlacement(id: string) {
   if (!row || row.userId !== userId) {
     throw new Error("Placement not found.");
   }
-
-  revalidatePath("/journal");
-}
-
-export async function setElfName(elfName: string) {
-  const { userId } = await auth();
-  if (!userId) throw new Error("Sign in to update your elf's name.");
-
-  const name = elfName.trim() || "Your Elf";
-  const db = requireDb();
-
-  await db
-    .insert(profiles)
-    .values({ userId, elfName: name, updatedAt: new Date() })
-    .onConflictDoUpdate({
-      target: profiles.userId,
-      set: { elfName: name, updatedAt: new Date() },
-    });
 
   revalidatePath("/journal");
 }

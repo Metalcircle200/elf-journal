@@ -1,7 +1,8 @@
 import { auth } from "@clerk/nextjs/server";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { getDb, hasDatabase } from "@/lib/db";
-import { placements, profiles } from "@/lib/db/schema";
+import { getElf } from "@/lib/data/elves";
+import { placements } from "@/lib/db/schema";
 
 function requireDb() {
   if (!hasDatabase()) {
@@ -12,15 +13,18 @@ function requireDb() {
   return getDb();
 }
 
-export async function listPlacements() {
+export async function listPlacements(elfId: string) {
   const { userId } = await auth();
   if (!userId) return [];
+
+  const elf = await getElf(elfId);
+  if (!elf) return [];
 
   const db = requireDb();
   return db
     .select()
     .from(placements)
-    .where(eq(placements.userId, userId))
+    .where(and(eq(placements.userId, userId), eq(placements.elfId, elfId)))
     .orderBy(desc(placements.spottedOn), desc(placements.createdAt));
 }
 
@@ -37,19 +41,4 @@ export async function getPlacement(id: string) {
 
   if (!row || row.userId !== userId) return null;
   return row;
-}
-
-export async function getElfName(): Promise<string> {
-  const { userId } = await auth();
-  if (!userId) return "Your Elf";
-  if (!hasDatabase()) return "Your Elf";
-
-  const db = getDb();
-  const [profile] = await db
-    .select()
-    .from(profiles)
-    .where(eq(profiles.userId, userId))
-    .limit(1);
-
-  return profile?.elfName ?? "Your Elf";
 }

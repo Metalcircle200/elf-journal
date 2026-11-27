@@ -13,6 +13,8 @@ import {
 type Props = {
   mode: "create" | "edit";
   initial?: Placement;
+  elfId?: string;
+  backHref?: string;
 };
 
 const empty: PlacementInput = {
@@ -23,7 +25,7 @@ const empty: PlacementInput = {
   photoUrl: "",
 };
 
-export function PlacementForm({ mode, initial }: Props) {
+export function PlacementForm({ mode, initial, elfId, backHref = "/journal" }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -53,11 +55,12 @@ export function PlacementForm({ mode, initial }: Props) {
     startTransition(async () => {
       try {
         if (mode === "create") {
-          await createPlacement(input);
-          router.push("/journal");
+          if (!elfId) throw new Error("Missing elf journal.");
+          await createPlacement(elfId, input);
+          router.push(backHref);
         } else if (initial) {
           await updatePlacement(initial.id, input);
-          router.push("/journal");
+          router.push(backHref);
         }
         router.refresh();
       } catch (err) {
@@ -138,7 +141,7 @@ export function PlacementForm({ mode, initial }: Props) {
         <button type="submit" disabled={pending} className="btn btn--primary">
           {pending ? "Saving…" : mode === "create" ? "Add placement" : "Save changes"}
         </button>
-        <Link href="/journal" className="btn btn--ghost">
+        <Link href={backHref} className="btn btn--ghost">
           Cancel
         </Link>
       </div>

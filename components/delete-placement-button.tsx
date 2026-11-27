@@ -4,7 +4,13 @@ import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { deletePlacement } from "@/lib/actions/placements";
 
-export function DeletePlacementButton({ id }: { id: string }) {
+export function DeletePlacementButton({
+  id,
+  backHref = "/journal",
+}: {
+  id: string;
+  backHref?: string;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
@@ -17,7 +23,7 @@ export function DeletePlacementButton({ id }: { id: string }) {
         if (!confirm("Delete this placement? This cannot be undone.")) return;
         startTransition(async () => {
           await deletePlacement(id);
-          router.push("/journal");
+          router.push(backHref);
           router.refresh();
         });
       }}
